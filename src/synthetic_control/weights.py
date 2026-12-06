@@ -46,12 +46,16 @@ def fit_weights(
     cov_lambda=1.0,
     cov_weights=None,
     center=False,
+    l2=0.0,
+    entropy=0.0,
 ):
     """Fit convex donor weights on the pre-treatment period.
 
     ``panel`` has columns ``unit``, ``time``, ``log_outcome``; ``predictors`` has
     ``unit``, ``time`` and the ``covariates`` columns. Covariates are averaged
     over the pre period. ``cov_weights`` weights covariates against each other.
+    ``l2`` and ``entropy`` penalise distance from uniform weights (sum of squared
+    differences, and sum of w log w); both are off by default.
     With ``center=True`` every unit's pre-period outcome is demeaned first, so only
     the shape of the path is matched and not its level (see ``estimator``).
     """
@@ -85,16 +89,27 @@ def fit_weights(
     c = np.ones(len(covariates)) if cov_weights is None else np.asarray(cov_weights, dtype=float)
 
     T, K, J = len(y), len(p), len(donors)
+    eps = 1e-12
 
     def loss(w):
         r = (y - X @ w) / s_y
         g = p - P @ w
-        return np.mean(r**2) + cov_lambda * np.mean(c * g**2)
+        return (
+            np.mean(r**2)
+            + cov_lambda * np.mean(c * g**2)
+            + l2 * np.sum((w - 1.0 / J) ** 2)
+            + entropy * np.sum(w * np.log(w + eps))
+        )
 
     def grad(w):
         r = (y - X @ w) / s_y
         g = p - P @ w
-        return -2 * X.T @ r / (T * s_y) - 2 * cov_lambda * P.T @ (c * g) / K
+        return (
+            -2 * X.T @ r / (T * s_y)
+            - 2 * cov_lambda * P.T @ (c * g) / K
+            + 2 * l2 * (w - 1.0 / J)
+            + entropy * (np.log(w + eps) + 1.0)
+        )
 
     res = minimize(
         loss,

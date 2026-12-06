@@ -43,6 +43,8 @@ def estimate(
     donors=None,
     cov_lambda=1.0,
     cov_weights=None,
+    l2=0.0,
+    entropy=0.0,
 ):
     t0 = pd.Timestamp(treatment_time)
     w = fit_weights(
@@ -55,6 +57,8 @@ def estimate(
         cov_lambda=cov_lambda,
         cov_weights=cov_weights,
         center=True,
+        l2=l2,
+        entropy=entropy,
     )
     syn = synthetic_outcome(panel, w.donors, w.weights)
     treated = panel[panel[UNIT] == treated_unit].set_index(TIME)[OUTCOME].sort_index()
