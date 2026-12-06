@@ -32,3 +32,28 @@ def select_on_post_period(p, grid):
         if mse < best_mse:
             best, best_mse = e, mse
     return best
+
+
+def contaminated_placebo(p):
+    """Placebo ranking where every placebo pool still contains the treated unit.
+
+    Returns (p_value, mean placebo ratio).
+    """
+    import pandas as pd
+
+    from synthetic_control.estimator import estimate
+    from synthetic_control.synth import COVARIATES
+
+    t0 = pd.Timestamp(p.treatment_time)
+
+    def ratio(unit, donors):
+        e = estimate(p.panel, p.predictors, unit, t0, COVARIATES, donors=donors)
+        gap = e.path["gap_log"].to_numpy()
+        pre = e.path.index < t0
+        return np.sqrt(np.mean(gap[~pre] ** 2)) / np.sqrt(np.mean(gap[pre] ** 2))
+
+    everyone = [*p.donors, p.treated_unit]
+    treated = ratio(p.treated_unit, p.donors)
+    placebos = [ratio(u, [d for d in everyone if d != u]) for u in p.donors]
+    p_value = float((1 + sum(r >= treated for r in placebos)) / (1 + len(placebos)))
+    return p_value, float(np.mean(placebos))

@@ -39,3 +39,7 @@ rescaling-bias:
 # Penalty comparison and post-period leakage table behind ADR 003 (~6 minutes)
 tuning-backtest:
     uv run python -m scripts.tuning_backtest 40
+
+# False-positive rate, power and pool contamination tables behind ADR 004 (~8 minutes)
+placebo-calibration:
+    uv run python -m scripts.placebo_calibration 100
