@@ -5,6 +5,7 @@ import pytest
 
 from synthetic_control.estimator import estimate
 from synthetic_control.placebo import placebo_test
+from synthetic_control.report import analyze
 from synthetic_control.synth import COVARIATES, generate
 from synthetic_control.tuning import select_params
 from synthetic_control.weights import fit_weights, synthetic_outcome
@@ -108,3 +109,15 @@ def test_a_placebo_pool_containing_the_treated_unit_inflates_placebo_ratios():
         dirty.append(contaminated_placebo(p)[1])
     assert np.mean(dirty) - np.mean(clean) > 0.1
     assert sum(d > c for d, c in zip(dirty, clean, strict=True)) >= 9
+
+
+def test_without_the_gate_a_poorly_fitted_effect_is_reported_as_no_effect():
+    reports = []
+    for seed in range(8):
+        p = generate("poor_fit", seed=seed, effect=0.10)
+        reports.append(
+            analyze(p.panel, p.predictors, p.treated_unit, p.treatment_time, COVARIATES, alpha=0.10)
+        )
+    assert all(not r.trusted for r in reports)
+    # decided on the p-value alone, most of these would read "no detectable effect"
+    assert sum(r.p_value > r.alpha for r in reports) >= 5
