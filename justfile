@@ -35,3 +35,7 @@ weights-vs-ols:
 # Bias with and without the log-space shift, behind ADR 002
 rescaling-bias:
     uv run python -m scripts.rescaling_bias
+
+# Penalty comparison and post-period leakage table behind ADR 003 (~6 minutes)
+tuning-backtest:
+    uv run python -m scripts.tuning_backtest 40

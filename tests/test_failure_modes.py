@@ -5,9 +5,10 @@ import pytest
 
 from synthetic_control.estimator import estimate
 from synthetic_control.synth import COVARIATES, generate
+from synthetic_control.tuning import select_params
 from synthetic_control.weights import fit_weights, synthetic_outcome
 
-from .failure_modes import naive_att_log, ols_weights
+from .failure_modes import naive_att_log, ols_weights, select_on_post_period
 
 SEEDS = range(20)
 N_PRE = 24  # close to the 20 donors: the regime where unconstrained regression breaks
@@ -65,3 +66,28 @@ def test_plain_fit_reports_a_spurious_effect_when_treated_is_larger_than_every_d
         errors_shifted.append(abs(shifted - 0.10))
     assert min(errors_naive) > 0.5
     assert max(errors_shifted) < 0.05
+
+
+LEAK_GRID = [
+    {"cov_lambda": c, "l2": l2, "entropy": en}
+    for l2 in (0.0, 0.1, 1.0)
+    for en in (0.0, 0.1)
+    for c in (0.1, 1.0, 10.0)
+]
+
+
+def test_selecting_regularisation_on_the_post_period_shrinks_the_effect():
+    naive, honest = [], []
+    for seed in range(12):
+        p = generate("effect", seed=seed, n_pre=24, effect=0.10)
+        naive.append(select_on_post_period(p, LEAK_GRID).att_log - 0.10)
+        sel = select_params(
+            p.panel, p.predictors, p.treated_unit, p.treatment_time, COVARIATES, grid=LEAK_GRID
+        )
+        e = estimate(
+            p.panel, p.predictors, p.treated_unit, p.treatment_time, COVARIATES, **sel.params
+        )
+        honest.append(e.att_log - 0.10)
+    assert np.mean(naive) < -0.03
+    assert sum(b < 0 for b in naive) >= 9
+    assert abs(np.mean(honest)) < 0.015

@@ -17,3 +17,18 @@ def naive_att_log(p):
     syn = synthetic_outcome(p.panel, fit.donors, fit.weights)
     treated = p.panel[p.panel["unit"] == p.treated_unit].set_index("time")["log_outcome"]
     return float((treated - syn)[treated.index >= p.treatment_time].mean())
+
+
+def select_on_post_period(p, grid):
+    """Pick the setting whose synthetic path fits the treated unit best after treatment."""
+    from synthetic_control.estimator import estimate
+    from synthetic_control.synth import COVARIATES
+
+    best, best_mse = None, np.inf
+    for params in grid:
+        e = estimate(p.panel, p.predictors, p.treated_unit, p.treatment_time, COVARIATES, **params)
+        post = e.path.index >= p.treatment_time
+        mse = float(np.mean(e.path.loc[post, "gap_log"] ** 2))
+        if mse < best_mse:
+            best, best_mse = e, mse
+    return best
