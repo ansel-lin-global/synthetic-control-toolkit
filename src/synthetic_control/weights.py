@@ -45,12 +45,15 @@ def fit_weights(
     donors=None,
     cov_lambda=1.0,
     cov_weights=None,
+    center=False,
 ):
     """Fit convex donor weights on the pre-treatment period.
 
     ``panel`` has columns ``unit``, ``time``, ``log_outcome``; ``predictors`` has
     ``unit``, ``time`` and the ``covariates`` columns. Covariates are averaged
     over the pre period. ``cov_weights`` weights covariates against each other.
+    With ``center=True`` every unit's pre-period outcome is demeaned first, so only
+    the shape of the path is matched and not its level (see ``estimator``).
     """
     wide = _wide(panel)
     if treated_unit not in wide.columns:
@@ -65,6 +68,9 @@ def fit_weights(
 
     y = pre[treated_unit].to_numpy()
     X = pre[donors].to_numpy()
+    if center:
+        y = y - y.mean()
+        X = X - X.mean(axis=0)
     s_y = X.std()
     if s_y == 0:
         raise ValueError("donor outcomes have no variation")
