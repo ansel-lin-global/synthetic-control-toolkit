@@ -27,3 +27,7 @@ hooks:
 # End-to-end run on the synthetic panels
 demo *args:
     uv run python -m synthetic_control.demo {{args}}
+
+# Convex weights vs unconstrained regression table behind ADR 001
+weights-vs-ols:
+    uv run python -m scripts.weights_vs_ols
