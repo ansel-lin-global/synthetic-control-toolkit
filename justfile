@@ -31,3 +31,7 @@ demo *args:
 # Convex weights vs unconstrained regression table behind ADR 001
 weights-vs-ols:
     uv run python -m scripts.weights_vs_ols
+
+# Bias with and without the log-space shift, behind ADR 002
+rescaling-bias:
+    uv run python -m scripts.rescaling_bias

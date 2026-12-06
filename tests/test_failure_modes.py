@@ -3,10 +3,11 @@
 import numpy as np
 import pytest
 
+from synthetic_control.estimator import estimate
 from synthetic_control.synth import COVARIATES, generate
 from synthetic_control.weights import fit_weights, synthetic_outcome
 
-from .failure_modes import ols_weights
+from .failure_modes import naive_att_log, ols_weights
 
 SEEDS = range(20)
 N_PRE = 24  # close to the 20 donors: the regime where unconstrained regression breaks
@@ -50,3 +51,17 @@ def test_unconstrained_regression_extrapolates_out_of_sample(runs):
 
 def test_unconstrained_regression_needs_weights_outside_zero_one(runs):
     assert all((r["ols_w"] < 0).any() for r in runs)
+
+
+def test_plain_fit_reports_a_spurious_effect_when_treated_is_larger_than_every_donor():
+    errors_naive, errors_shifted = [], []
+    for seed in SEEDS:
+        p = generate("outside_hull", seed=seed, effect=0.10)
+        naive = naive_att_log(p)
+        shifted = estimate(
+            p.panel, p.predictors, p.treated_unit, p.treatment_time, COVARIATES
+        ).att_log
+        errors_naive.append(abs(naive - 0.10))
+        errors_shifted.append(abs(shifted - 0.10))
+    assert min(errors_naive) > 0.5
+    assert max(errors_shifted) < 0.05
