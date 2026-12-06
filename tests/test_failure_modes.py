@@ -4,11 +4,17 @@ import numpy as np
 import pytest
 
 from synthetic_control.estimator import estimate
+from synthetic_control.placebo import placebo_test
 from synthetic_control.synth import COVARIATES, generate
 from synthetic_control.tuning import select_params
 from synthetic_control.weights import fit_weights, synthetic_outcome
 
-from .failure_modes import naive_att_log, ols_weights, select_on_post_period
+from .failure_modes import (
+    contaminated_placebo,
+    naive_att_log,
+    ols_weights,
+    select_on_post_period,
+)
 
 SEEDS = range(20)
 N_PRE = 24  # close to the 20 donors: the regime where unconstrained regression breaks
@@ -91,3 +97,14 @@ def test_selecting_regularisation_on_the_post_period_shrinks_the_effect():
     assert np.mean(naive) < -0.03
     assert sum(b < 0 for b in naive) >= 9
     assert abs(np.mean(honest)) < 0.015
+
+
+def test_a_placebo_pool_containing_the_treated_unit_inflates_placebo_ratios():
+    clean, dirty = [], []
+    for seed in range(12):
+        p = generate("effect", seed=seed, n_donors=12, n_pre=36, effect=0.5)
+        r = placebo_test(p.panel, p.predictors, p.treated_unit, p.treatment_time, COVARIATES)
+        clean.append(r.placebos["ratio"].mean())
+        dirty.append(contaminated_placebo(p)[1])
+    assert np.mean(dirty) - np.mean(clean) > 0.1
+    assert sum(d > c for d, c in zip(dirty, clean, strict=True)) >= 9
