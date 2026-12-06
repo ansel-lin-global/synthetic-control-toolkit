@@ -43,3 +43,7 @@ tuning-backtest:
 # False-positive rate, power and pool contamination tables behind ADR 004 (~8 minutes)
 placebo-calibration:
     uv run python -m scripts.placebo_calibration 100
+
+# Gate thresholds, interval coverage and what the gate prevents, behind ADR 005 (~5 minutes)
+gate-backtest:
+    uv run python -m scripts.gate_backtest 40

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .estimator import estimate
+from .estimator import Estimate, estimate
 from .weights import TIME, UNIT
 
 
@@ -27,10 +27,11 @@ class PlaceboResult:
     treated_pre_rmse: float
     treated_post_rmse: float
     treated_ratio: float
-    placebos: pd.DataFrame  # unit, pre_rmse, post_rmse, ratio, status
+    placebos: pd.DataFrame  # unit, pre_rmse, post_rmse, ratio, att_log, status
     p_value: float
     min_p_value: float
     n_used: int
+    estimate: Estimate  # the treated unit's own estimate
 
 
 def _errors(path, t0):
@@ -76,7 +77,13 @@ def placebo_test(
                 raise ValueError("optimizer did not converge")
         except (ValueError, KeyError) as exc:
             rows.append(
-                {"unit": u, "pre_rmse": np.nan, "post_rmse": np.nan, "ratio": np.nan}
+                {
+                    "unit": u,
+                    "pre_rmse": np.nan,
+                    "post_rmse": np.nan,
+                    "ratio": np.nan,
+                    "att_log": np.nan,
+                }
                 | {"status": f"failed: {exc}"}
             )
             continue
@@ -85,10 +92,19 @@ def placebo_test(
         if max_pre_rmse_ratio is not None and pre > max_pre_rmse_ratio * pre_t:
             status = "dropped: poor pre-period fit"
         rows.append(
-            {"unit": u, "pre_rmse": pre, "post_rmse": post, "ratio": post / pre, "status": status}
+            {
+                "unit": u,
+                "pre_rmse": pre,
+                "post_rmse": post,
+                "ratio": post / pre,
+                "att_log": e.att_log,
+                "status": status,
+            }
         )
 
-    table = pd.DataFrame(rows, columns=["unit", "pre_rmse", "post_rmse", "ratio", "status"])
+    table = pd.DataFrame(
+        rows, columns=["unit", "pre_rmse", "post_rmse", "ratio", "att_log", "status"]
+    )
     used = table[table["status"] == "used"]
     if used.empty:
         raise ValueError("no usable placebo units")
@@ -101,6 +117,7 @@ def placebo_test(
         p_value=float((1 + (used["ratio"] >= ratio_t).sum()) / (1 + n)),
         min_p_value=1.0 / (1 + n),
         n_used=n,
+        estimate=main,
     )
 
 
